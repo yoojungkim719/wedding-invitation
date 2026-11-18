@@ -40,7 +40,7 @@ export const Invitation = () => {
         <div className="content">오랜 기다림 끝에 혼례식을 치르는 날</div>
         <div className="content">세상은 더욱 아름다워라</div>
         <div className="break" />
-        <div className="content">이해인, 〈사랑의 사람들이여〉中</div>
+        <div className="content">이해인 〈사랑의 사람들이여〉 中</div>
 
         <div className="break" />
 
