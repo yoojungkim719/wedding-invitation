@@ -4,6 +4,7 @@ import { LazyDiv } from "../lazyDiv"
 import { Button } from "../button"
 import { Modal } from "../modal"
 import { GALLERY_IMAGES } from "../../images"
+import { PhotoViewer } from "./photoViewer"
 
 /**
  * 캐러셀 아이템 요소 생성
@@ -16,6 +17,9 @@ const CAROUSEL_ITEMS = GALLERY_IMAGES.map((item, idx) => (
 
 // 드래그 감도 설정
 const DRAG_SENSITIVITY = 15
+
+// 이 거리(px)보다 적게 움직였을 때만 드래그가 아닌 "누르기"로 판단
+const TAP_SENSITIVITY = 10
 
 /**
  * 캐러셀 상태 타입 정의
@@ -44,6 +48,7 @@ type ClickMove = "left" | "right" | null
  * 갤러리 컴포넌트입니다.
  * 사진 캐러셀 기능과 전체 사진 보기 모달 기능을 제공합니다.
  * 터치 및 마우스 드래그를 지원합니다.
+ * 사진을 누르면 전체 화면으로 크게 볼 수 있습니다.
  *
  * @returns {JSX.Element} 갤러리 섹션
  */
@@ -274,6 +279,38 @@ export const Gallery = () => {
     }
   }, [onMouseMove, onTouchMove, onMouseTouchUp])
 
+  /* 사진 크게 보기 */
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const pointerStartRef = useRef({ x: 0, y: 0 })
+
+  /**
+   * 사진 크게 보기 열기
+   * 휴대폰의 뒤로가기로도 닫을 수 있도록 방문 기록을 하나 추가합니다.
+   */
+  const openViewer = () => {
+    window.history.pushState({ photoViewer: true }, "")
+    setViewerOpen(true)
+  }
+
+  /**
+   * 사진 크게 보기 닫기
+   * 추가했던 방문 기록을 되돌리면 아래의 popstate 이벤트에서 화면이 닫힙니다.
+   */
+  const closingRef = useRef(false)
+  const closeViewer = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    window.history.back()
+  }, [])
+
+  useEffect(() => {
+    if (!viewerOpen) return
+    closingRef.current = false
+    const onPopState = () => setViewerOpen(false)
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [viewerOpen])
+
   /**
    * 인디케이터 클릭 시 해당 슬라이드로 이동
    */
@@ -366,6 +403,19 @@ export const Gallery = () => {
               >
                 <ArrowLeft className="arrow" />
               </div>
+              <button
+                className="zoom"
+                aria-label="사진 크게 보기"
+                onPointerDown={(e) => {
+                  pointerStartRef.current = { x: e.clientX, y: e.clientY }
+                }}
+                onClick={(e) => {
+                  // 사진을 밀어서 넘긴 경우에는 열지 않음 (detail 0: 키보드 입력)
+                  const { x, y } = pointerStartRef.current
+                  const moved = Math.hypot(e.clientX - x, e.clientY - y)
+                  if (e.detail === 0 || moved < TAP_SENSITIVITY) openViewer()
+                }}
+              />
               <div
                 className="control right"
                 onMouseDown={() => {
@@ -398,6 +448,16 @@ export const Gallery = () => {
 
         <Button onClick={() => modalState[1](true)}>사진 전체보기</Button>
       </LazyDiv>
+
+      {/* 사진 크게 보기 */}
+      {viewerOpen && (
+        <PhotoViewer
+          images={GALLERY_IMAGES}
+          initialIdx={slide}
+          onChange={setSlide}
+          onClose={closeViewer}
+        />
+      )}
 
       {/* 사진 전체보기 모달 */}
       <Modal
